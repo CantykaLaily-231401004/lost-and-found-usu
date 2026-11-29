@@ -40,8 +40,8 @@ export type Report = {
   photos: string[];
   photoIds?: string[];
   closeReason?: string;
+  areaKind?: string;
 };
-
 
 export type Claim = {
   id: string;
@@ -388,8 +388,10 @@ export function rejectClaim(id: string, reason: string) {
 /** Admin menerima barang dari penemu: laporan menjadi Tersedia dan tampil di katalog. */
 export function receiveItem(reportId: string): string | null {
   const report = state.reports.find((r) => r.id === reportId);
-  if (!report || report.kind !== "found") return "Laporan temuan tidak ditemukan.";
-  if (report.status !== "Menunggu") return "Barang ini tidak sedang menunggu penyerahan.";
+  if (!report || report.kind !== "found")
+    return "Laporan temuan tidak ditemukan.";
+  if (report.status !== "Menunggu")
+    return "Barang ini tidak sedang menunggu penyerahan.";
   commit({
     ...state,
     reports: state.reports.map((r) =>
@@ -415,8 +417,10 @@ export function completePickup(
   ktmChecked: boolean,
 ): string | null {
   const claim = state.claims.find((c) => c.id === claimId);
-  if (!claim || claim.status !== "Disetujui") return "Klaim tidak siap diambil.";
-  if (!ktmChecked) return "Centang bahwa KTM sudah diperiksa dan sesuai dengan akun pemilik.";
+  if (!claim || claim.status !== "Disetujui")
+    return "Klaim tidak siap diambil.";
+  if (!ktmChecked)
+    return "Centang bahwa KTM sudah diperiksa dan sesuai dengan akun pemilik.";
   if (code.trim().toUpperCase() !== (claim.pickupCode ?? ""))
     return "Kode pengambilan tidak cocok.";
   const report = state.reports.find((r) => r.id === claim.reportId);
@@ -459,7 +463,11 @@ export function expireClaim(claimId: string): boolean {
     ...state,
     claims: state.claims.map((c) =>
       c.id === claimId
-        ? { ...c, status: "Dibatalkan", decisionReason: "Batas pengambilan terlewat." }
+        ? {
+            ...c,
+            status: "Dibatalkan",
+            decisionReason: "Batas pengambilan terlewat.",
+          }
         : c,
     ),
     reports: state.reports.map((r) =>

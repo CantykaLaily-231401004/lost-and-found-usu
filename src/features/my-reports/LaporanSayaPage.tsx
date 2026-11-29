@@ -15,9 +15,17 @@ import ReportThumb, {
 import { useSessionUser } from "../../shared/hooks/useSessionUser";
 import { categoryLabel, type Report } from "../../shared/store/lofiStore";
 import { formatDate, formatDateTime } from "../../shared/utils/format";
+import {
+  DEFAULT_WORKING_HOURS,
+  HANDOVER_DEADLINE_DAYS,
+} from "../../shared/utils/handover";
 import { closeLostReport, listMyLostReports } from "../../services/lostReports";
-import { closeFoundReport, listMyFoundReports } from "../../services/foundReports";
+import {
+  closeFoundReport,
+  listMyFoundReports,
+} from "../../services/foundReports";
 import { foundIdsWithActiveClaim } from "../../services/claims";
+import { handoverPointLabel } from "../../services/mappers";
 import { errorMessage } from "../../services/rpc";
 
 const MIN_REASON = 10;
@@ -32,7 +40,17 @@ const REASONS = [
 ] as const;
 
 function isOpen(r: Report) {
-  return r.status === "Aktif" || r.status === "Menunggu" || r.status === "Tersedia";
+  return (
+    r.status === "Aktif" || r.status === "Menunggu" || r.status === "Tersedia"
+  );
+}
+
+/** Sesuai SRS 1.1: kehilangan hanya saat Aktif, temuan hanya saat Tersedia. */
+function canModify(r: Report) {
+  return (
+    (r.kind === "lost" && r.status === "Aktif") ||
+    (r.kind === "found" && r.status === "Tersedia")
+  );
 }
 
 export default function LaporanSayaPage() {
@@ -46,10 +64,17 @@ export default function LaporanSayaPage() {
 
   const [lostReports, setLostReports] = useState<Report[]>([]);
   const [foundReports, setFoundReports] = useState<Report[]>([]);
-  const [lostState, setLostState] = useState<"loading" | "ready" | "error">("loading");
-  const [foundState, setFoundState] = useState<"loading" | "ready" | "error">("loading");
-  
+  const [lostState, setLostState] = useState<"loading" | "ready" | "error">(
+    "loading",
+  );
+  const [foundState, setFoundState] = useState<"loading" | "ready" | "error">(
+    "loading",
+  );
+
   const [openSecrets, setOpenSecrets] = useState<Set<string>>(() => new Set());
+  const [openHandover, setOpenHandover] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [claimLocked, setClaimLocked] = useState<Set<string>>(() => new Set());
 
   const [reloadKey, setReloadKey] = useState(0);
@@ -93,6 +118,15 @@ export default function LaporanSayaPage() {
     });
   }
 
+  function toggleHandover(id: string) {
+    setOpenHandover((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
   const mine = [...lostReports, ...foundReports].sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt),
   );
@@ -111,7 +145,9 @@ export default function LaporanSayaPage() {
     if (!closing || closingBusy) return;
     if (!reason) return setReasonError("Pilih alasan penutupan.");
     if (reason === "Alasan lain" && other.trim().length < MIN_REASON)
-      return setReasonError(`Jelaskan alasan Anda (minimal ${MIN_REASON} karakter).`);
+      return setReasonError(
+        `Jelaskan alasan Anda (minimal ${MIN_REASON} karakter).`,
+      );
     const text = reason === "Alasan lain" ? other.trim() : reason;
     setClosingBusy(true);
     try {
@@ -182,7 +218,11 @@ export default function LaporanSayaPage() {
             : lostState === "error"
               ? "Laporan kehilangan gagal dimuat."
               : "Laporan penemuan gagal dimuat."}{" "}
-          <button type="button" onClick={loadLost} className="font-medium underline">
+          <button
+            type="button"
+            onClick={loadLost}
+            className="font-medium underline"
+          >
             Coba lagi
           </button>
         </p>
@@ -190,7 +230,9 @@ export default function LaporanSayaPage() {
 
       <div className="mt-4 grid gap-3 xl:grid-cols-2">
         {lostState === "loading" || foundState === "loading" ? (
-          <p className="text-sm text-gray-500 xl:col-span-2">Memuat laporan...</p>
+          <p className="text-sm text-gray-500 xl:col-span-2">
+            Memuat laporan...
+          </p>
         ) : shown.length === 0 ? (
           <div className="xl:col-span-2">
             <EmptyState
@@ -213,9 +255,13 @@ export default function LaporanSayaPage() {
         ) : (
           shown.map((r) => {
             const open = isOpen(r);
+            const modifiable = canModify(r);
+            const awaitingHandover =
+              r.kind === "found" && r.status === "Menunggu";
             const secretsOpen = openSecrets.has(r.id);
+            const handoverOpen = openHandover.has(r.id);
             const editPath =
-            r.kind === "lost"
+              r.kind === "lost"
                 ? `/lapor/kehilangan/${r.id}/ubah`
                 : `/lapor/temuan/${r.id}/ubah`;
             return (
@@ -256,12 +302,12 @@ export default function LaporanSayaPage() {
                     </span>
                     <span>Dibuat: {formatDateTime(r.createdAt)}</span>
                   </p>
-                                    {r.kind === "found" && r.secrets.length > 0 && (
+                  {r.kind === "found" && r.secrets.length > 0 && (
                     <div className="mt-1 text-sm text-gray-500">
                       <p className="flex flex-wrap items-center gap-1.5">
                         <Icon name="lock" className="size-4" />
-                        {r.secrets.length} ciri rahasia tersimpan, hanya terlihat
-                        oleh Anda dan admin.
+                        {r.secrets.length} ciri rahasia tersimpan, hanya
+                        terlihat oleh Anda dan admin.
                         <button
                           type="button"
                           onClick={() => toggleSecrets(r.id)}
@@ -285,13 +331,55 @@ export default function LaporanSayaPage() {
                       Alasan ditutup: {r.closeReason}
                     </p>
                   )}
-                  {open && claimLocked.has(r.id) && (
+                  {awaitingHandover && (
+                    <div className="mt-2.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => toggleHandover(r.id)}
+                          aria-expanded={handoverOpen}
+                          aria-label="Informasi lokasi penyerahan barang"
+                          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-brand-800/30 bg-brand-50 px-3 text-[13px] font-medium text-brand-800 transition hover:bg-brand-100"
+                        >
+                          <Icon name="info" className="size-4 shrink-0" />
+                          {handoverOpen
+                            ? "Tutup info penyerahan"
+                            : "Info penyerahan"}
+                        </button>
+                        <span className="text-xs text-gray-500">
+                          Ubah &amp; tutup laporan tersedia setelah barang
+                          diterima admin.
+                        </span>
+                      </div>
+                      {handoverOpen && (
+                        <div className="mt-2 space-y-1 rounded-xl border border-brand-700/20 bg-brand-50/70 px-3 py-2.5 text-[13px] leading-5 text-brand-950">
+                          <p>
+                            <strong>Serahkan ke:</strong>{" "}
+                            {handoverPointLabel(r.area, r.areaKind)}
+                          </p>
+                          <p>
+                            <strong>Batas waktu:</strong> Paling lambat{" "}
+                            {HANDOVER_DEADLINE_DAYS} hari kerja (
+                            {DEFAULT_WORKING_HOURS}).
+                          </p>
+                          <p className="text-xs text-brand-900/80">
+                            Sebutkan ID laporan{" "}
+                            <strong className="font-mono">
+                              {r.kode ?? r.id}
+                            </strong>{" "}
+                            saat menyerahkan barang ke petugas.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {modifiable && claimLocked.has(r.id) && (
                     <p className="mt-2.5 rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
                       Ada klaim yang sedang diproses admin. Laporan belum dapat
                       diubah atau ditutup. Hubungi admin area jika perlu.
                     </p>
                   )}
-                  {open && !claimLocked.has(r.id) && (
+                  {modifiable && !claimLocked.has(r.id) && (
                     <div className="mt-2.5 flex items-center gap-2">
                       <Link to={editPath}>
                         <Button

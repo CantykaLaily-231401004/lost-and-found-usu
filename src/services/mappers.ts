@@ -102,7 +102,7 @@ export function timestampToWib(iso: string): { date: string; time: string } {
   };
 }
 
-type AreaJoin = { areas?: { nama_area: string } | null };
+type AreaJoin = { areas?: { nama_area: string; jenis_area?: string } | null };
 
 export type LostReportRow = AreaJoin & {
   lost_id: string;
@@ -184,6 +184,7 @@ export function foundRowToReport(
     id: row.found_id,
     kode: row.kode,
     kind: "found",
+    areaKind: row.areas?.jenis_area,
     ownerId: row.user_id,
     category: row.kategori,
     categoryOther: row.kategori_lainnya ?? "",

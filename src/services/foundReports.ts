@@ -9,7 +9,7 @@ export { uploadLostPhoto as uploadFoundPhoto } from "./lostReports";
 const SELECT =
   "found_id, kode, user_id, area_id, kategori, kategori_lainnya, deskripsi, warna, merek, " +
   "lokasi_temuan, tanggal_temuan, jam_temuan, status, created_at, " +
-  "areas(nama_area), photos(photo_id, storage_path, created_at), data_rahasia(ciri_rahasia)";
+  "areas(nama_area, jenis_area), photos(photo_id, storage_path, created_at), data_rahasia(ciri_rahasia)";
 
 export type FoundReportInput = LostReportInput;
 
@@ -37,7 +37,9 @@ function inputArgs(v: FoundReportInput, secrets: string[]) {
 }
 
 async function rowsToReports(rows: FoundReportRow[]): Promise<Report[]> {
-  const urls = await signedUrls(rows.flatMap((r) => (r.photos ?? []).map((p) => p.storage_path)));
+  const urls = await signedUrls(
+    rows.flatMap((r) => (r.photos ?? []).map((p) => p.storage_path)),
+  );
   return rows.map((r) => foundRowToReport(r, (path) => urls.get(path) ?? ""));
 }
 
@@ -61,7 +63,10 @@ export async function listMyFoundReports(userId: string): Promise<Report[]> {
   return reports.map((r) => ({ ...r, closeReason: reasons.get(r.id) }));
 }
 
-export async function getMyEditableFoundReport(id: string, userId: string): Promise<Report | null> {
+export async function getMyEditableFoundReport(
+  id: string,
+  userId: string,
+): Promise<Report | null> {
   const { data, error } = await supabase
     .from("found_reports")
     .select(SELECT)
@@ -85,11 +90,14 @@ export function createFoundReport(
   requestId: string,
   photoPaths: string[],
 ) {
-  return callRpc<{ found_id: string; kode: string; duplikat: boolean }>("rpc_create_found_report", {
-    p_client_request_id: requestId,
-    ...inputArgs(input, secrets),
-    p_photo_paths: photoPaths,
-  });
+  return callRpc<{ found_id: string; kode: string; duplikat: boolean }>(
+    "rpc_create_found_report",
+    {
+      p_client_request_id: requestId,
+      ...inputArgs(input, secrets),
+      p_photo_paths: photoPaths,
+    },
+  );
 }
 
 export async function updateFoundReport(
@@ -99,22 +107,27 @@ export async function updateFoundReport(
   newPhotoPaths: string[],
   removePhotoIds: string[],
 ) {
-  const res = await callRpc<{ kode: string; berubah: boolean; foto_dihapus: string[] }>(
-    "rpc_update_found_report",
-    {
-      p_found_id: id,
-      ...inputArgs(input, secrets),
-      p_foto_baru: newPhotoPaths,
-      p_foto_hapus: removePhotoIds,
-    },
-  );
-  if (res.foto_dihapus.length) await supabase.storage.from(BUCKET).remove(res.foto_dihapus);
+  const res = await callRpc<{
+    kode: string;
+    berubah: boolean;
+    foto_dihapus: string[];
+  }>("rpc_update_found_report", {
+    p_found_id: id,
+    ...inputArgs(input, secrets),
+    p_foto_baru: newPhotoPaths,
+    p_foto_hapus: removePhotoIds,
+  });
+  if (res.foto_dihapus.length)
+    await supabase.storage.from(BUCKET).remove(res.foto_dihapus);
   return res;
 }
 
 export function closeFoundReport(id: string, reason: string) {
-  return callRpc<{ found_id: string; status: "ditutup" }>("rpc_close_found_report", {
-    p_found_id: id,
-    p_alasan: reason,
-  });
+  return callRpc<{ found_id: string; status: "ditutup" }>(
+    "rpc_close_found_report",
+    {
+      p_found_id: id,
+      p_alasan: reason,
+    },
+  );
 }
