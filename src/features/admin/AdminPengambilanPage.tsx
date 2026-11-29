@@ -55,27 +55,39 @@ export default function AdminPengambilanPage() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      listAdminReports({ jenis: "penemuan", status: "menunggu" }),
-      listAdminClaims(),
-    ])
-      .then(([repRes, claimRes]) => {
-        if (!active) return;
-        setWaiting(
-          [...repRes.items].sort((a, b) =>
-            a.created_at.localeCompare(b.created_at),
-          ),
-        );
-        setClaims(claimRes.items);
-        setLoading(false);
-      })
-      .catch((e) => {
-        if (!active) return;
-        setLoadError(errorMessage(e));
-        setLoading(false);
-      });
+
+    const fetchData = (silent = false) => {
+      Promise.all([
+        listAdminReports({ jenis: "penemuan", status: "menunggu" }),
+        listAdminClaims(),
+      ])
+        .then(([repRes, claimRes]) => {
+          if (!active) return;
+          setWaiting(
+            [...repRes.items].sort((a, b) =>
+              a.created_at.localeCompare(b.created_at),
+            ),
+          );
+          setClaims(claimRes.items);
+          setLoadError("");
+          setLoading(false);
+        })
+        .catch((e) => {
+          if (!active) return;
+          if (!silent) setLoadError(errorMessage(e));
+          setLoading(false);
+        });
+    };
+
+    fetchData(false);
+    const onFocus = () => fetchData(true);
+    const timer = window.setInterval(() => fetchData(true), 30_000);
+    window.addEventListener("focus", onFocus);
+
     return () => {
       active = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
     };
   }, [reloadKey]);
 

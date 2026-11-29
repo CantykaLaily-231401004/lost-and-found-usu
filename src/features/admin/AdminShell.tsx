@@ -52,6 +52,23 @@ const NAV: {
   },
 ];
 
+function BackArrow({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      aria-hidden
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12.5 5L7.5 10l5 5" />
+    </svg>
+  );
+}
+
 export default function AdminShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const { user } = useSessionUser();
@@ -116,15 +133,24 @@ export default function AdminShell({ children }: { children: ReactNode }) {
               </span>
             </span>
           </Link>
-          <button
-            type="button"
-            onClick={signOut}
-            aria-label="Keluar"
-            title="Keluar"
-            className="rounded-full p-2.5 text-white/85 transition hover:bg-white/10 hover:text-white"
-          >
-            <Icon name="logout" className="size-6" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <Link
+              to="/cari"
+              className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-white/20 lg:hidden"
+            >
+              <BackArrow className="size-3.5" />
+              Tampilan pengguna
+            </Link>
+            <button
+              type="button"
+              onClick={signOut}
+              aria-label="Keluar"
+              title="Keluar"
+              className="rounded-full p-2.5 text-white/85 transition hover:bg-white/10 hover:text-white"
+            >
+              <Icon name="logout" className="size-6" />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -150,7 +176,14 @@ export default function AdminShell({ children }: { children: ReactNode }) {
             ))}
           </nav>
 
-          <div className="space-y-2">
+          <div className="space-y-2.5">
+            <Link
+              to="/cari"
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs font-medium text-white transition hover:bg-white/20"
+            >
+              <BackArrow className="size-4 shrink-0" />
+              Tampilan pengguna
+            </Link>
             <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.06] p-3 text-white backdrop-blur-sm">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-tag text-sm font-bold text-brand-950">
                 {user?.name?.[0]?.toUpperCase() ?? "A"}
@@ -163,11 +196,6 @@ export default function AdminShell({ children }: { children: ReactNode }) {
                   {roleText}
                 </span>
               </span>
-            </div>
-            <div className="px-1 text-xs text-white/60">
-              <Link to="/cari" className="hover:text-white">
-                Tampilan pengguna
-              </Link>
             </div>
           </div>
         </aside>

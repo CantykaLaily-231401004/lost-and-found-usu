@@ -1,17 +1,21 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { supabase } from "../../services/supabase";
 import AuthLayout from "../../shared/components/AuthLayout";
 import TextField from "../../shared/components/TextField";
 import Button from "../../shared/components/Button";
+import { useSessionUser } from "../../shared/hooks/useSessionUser";
 import { normalizeEmail } from "./emailDomain";
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const { user, ready } = useSessionUser();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  if (ready && user) return <Navigate to="/cari" replace />;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -38,7 +42,7 @@ export default function LoginPage() {
           : "Surel atau kata sandi salah.",
       );
     }
-    navigate("/cari");
+    navigate("/cari", { replace: true });
   }
 
   return (

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { Logo } from "../shared/components/AuthLayout";
-
+import { useSessionUser } from "../shared/hooks/useSessionUser";
 import campus from "../assets/campus.webp";
 
 const PHOTO_SRC = campus;
@@ -67,6 +67,9 @@ function RotatingWord() {
 }
 
 export default function LandingPage() {
+  const { user, ready } = useSessionUser();
+  if (ready && user) return <Navigate to="/cari" replace />;
+
   return (
     <div className="paper min-h-screen text-gray-900">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">

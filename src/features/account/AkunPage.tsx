@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppShell from "../../shared/components/AppShell";
 import Button from "../../shared/components/Button";
 import Icon, { type IconName } from "../../shared/components/Icon";
 import { useSessionUser } from "../../shared/hooks/useSessionUser";
-import { useLofiStore } from "../../shared/store/lofiStore";
 import { supabase } from "../../services/supabase";
+import { listMyLostReports } from "../../services/lostReports";
+import { listMyFoundReports } from "../../services/foundReports";
+import { listMyClaims } from "../../services/claims";
 import { formatDate } from "../../shared/utils/format";
 
 function Row({
@@ -33,23 +35,67 @@ function Row({
 export default function AkunPage() {
   const navigate = useNavigate();
   const { user } = useSessionUser();
-  const store = useLofiStore();
   const [leaving, setLeaving] = useState(false);
+  const [loadingStats, setLoadingStats] = useState(true);
+  const [counts, setCounts] = useState<{
+    reports: number | null;
+    claims: number | null;
+    pickedUp: number | null;
+  }>({ reports: null, claims: null, pickedUp: null });
 
-  const id = user?.id;
+  const userId = user?.id;
+
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+
+    Promise.allSettled([
+      listMyLostReports(userId),
+      listMyFoundReports(userId),
+      listMyClaims(userId),
+    ]).then(([lostRes, foundRes, claimRes]) => {
+      if (!active) return;
+      const lostCount =
+        lostRes.status === "fulfilled" ? lostRes.value.length : 0;
+      const foundCount =
+        foundRes.status === "fulfilled" ? foundRes.value.length : 0;
+      const claims = claimRes.status === "fulfilled" ? claimRes.value : [];
+
+      setCounts({
+        reports:
+          lostRes.status === "fulfilled" || foundRes.status === "fulfilled"
+            ? lostCount + foundCount
+            : null,
+        claims: claimRes.status === "fulfilled" ? claims.length : null,
+        pickedUp:
+          claimRes.status === "fulfilled"
+            ? claims.filter((c) => c.status === "Selesai").length
+            : null,
+      });
+      setLoadingStats(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [userId]);
+
+  const formatStat = (n: number | null) =>
+    loadingStats ? "..." : n === null ? "-" : n;
+
   const stats = [
     {
-      n: store.reports.filter((r) => r.ownerId === id).length,
+      n: formatStat(counts.reports),
       label: "Laporan",
       dot: "bg-brand-700",
     },
     {
-      n: store.claims.filter((c) => c.ownerId === id).length,
+      n: formatStat(counts.claims),
       label: "Klaim",
       dot: "bg-tag",
     },
     {
-      n: store.claims.filter((c) => c.ownerId === id && c.status === "Selesai").length,
+      n: formatStat(counts.pickedUp),
       label: "Diambil",
       dot: "bg-brand-950",
     },
@@ -77,7 +123,7 @@ export default function AkunPage() {
         <section className="rounded-2xl border border-white/80 bg-white/90 p-5 shadow-sm">
           <div className="flex items-center gap-4">
             <span className="relative flex size-16 shrink-0 items-center justify-center rounded-2xl bg-brand-800 text-2xl font-bold text-white">
-              {user?.name[0]?.toUpperCase()}
+              {user?.name?.[0]?.toUpperCase() ?? "?"}
               {user?.verified && (
                 <span className="absolute -bottom-1 -right-1 size-4 rounded-full border-2 border-white bg-brand-700" />
               )}

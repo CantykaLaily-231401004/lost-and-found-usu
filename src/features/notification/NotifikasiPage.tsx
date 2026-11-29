@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import AppShell from "../../shared/components/AppShell";
 import Badge from "../../shared/components/Badge";
 import EmptyState from "../../shared/components/EmptyState";
@@ -35,48 +35,63 @@ export default function NotifikasiPage() {
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const data = await listMyNotifications();
-      setItems(data);
-      setError(null);
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const userId = user?.id;
 
   useEffect(() => {
-    if (!user?.id) return;
-    void load();
+    if (!userId) return;
+    let active = true;
+
+    const fetchLatest = () =>
+      listMyNotifications()
+        .then((data) => {
+          if (!active) return;
+          setItems(data);
+          setError(null);
+        })
+        .catch((e) => {
+          if (!active) return;
+          setError(errorMessage(e));
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+
+    void fetchLatest();
 
     // Notifikasi baru muncul langsung (realtime), plus cek ulang tiap 30 detik
-    const unsubscribe = subscribeMyNotifications(user.id, (n) =>
+    const unsubscribe = subscribeMyNotifications(userId, (n) =>
       setItems((prev) =>
         prev.some((p) => p.id === n.id) ? prev : [n, ...prev],
       ),
     );
-    const timer = window.setInterval(() => void load(), 30_000);
+    const timer = window.setInterval(() => void fetchLatest(), 30_000);
+
     return () => {
+      active = false;
       unsubscribe();
       window.clearInterval(timer);
     };
-  }, [user?.id, load]);
+  }, [userId]);
 
-  const mine = [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const mine = [...items].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt),
+  );
   const unread = mine.filter((n) => !n.read).length;
   const unreadOf = (t: NotifType) =>
     mine.filter((n) => n.type === t && !n.read).length;
   const shown = tab === "semua" ? mine : mine.filter((n) => n.type === tab);
 
   async function handleRead(id: string) {
-    setItems((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    setItems((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, read: true } : n)),
+    );
     try {
       await markNotificationRead(id);
     } catch (e) {
       setError(errorMessage(e));
-      void load();
+      void listMyNotifications()
+        .then(setItems)
+        .catch(() => {});
     }
   }
 
@@ -103,7 +118,9 @@ export default function NotifikasiPage() {
       await markAllNotificationsRead();
     } catch (e) {
       setError(errorMessage(e));
-      void load();
+      void listMyNotifications()
+        .then(setItems)
+        .catch(() => {});
     }
   }
 
@@ -148,7 +165,9 @@ export default function NotifikasiPage() {
 
       <div className="mt-4 space-y-2.5">
         {loading ? (
-          <p className="py-8 text-center text-sm text-gray-500">Memuat notifikasi…</p>
+          <p className="py-8 text-center text-sm text-gray-500">
+            Memuat notifikasi…
+          </p>
         ) : shown.length === 0 ? (
           <EmptyState
             icon="bell"

@@ -60,7 +60,7 @@ export function PageHeader({
       <button
         type="button"
         onClick={onBack}
-        className="shrink-0 rounded-full border border-brand-800/25 bg-white/70 px-4 py-1.5 text-[13px] font-medium text-brand-800 transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700"
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-gray-300 bg-white px-4 py-1.5 text-[13px] font-semibold text-gray-800 shadow-sm transition hover:border-gray-400 hover:bg-gray-50 hover:text-gray-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700"
       >
         ← Kembali
       </button>

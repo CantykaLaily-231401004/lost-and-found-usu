@@ -27,12 +27,25 @@ const META: Record<string, { type: NotifType; title: string }> = {
   klaim_ditolak: { type: "Klaim", title: "Klaim ditolak" },
   klaim_dibatalkan: { type: "Klaim", title: "Klaim dibatalkan" },
   klaim_selesai: { type: "Klaim", title: "Klaim selesai" },
-  jadwal_diajukan: { type: "Pengambilan", title: "Jadwal serah terima diajukan" },
-  jadwal_dibuat: { type: "Pengambilan", title: "Jadwal serah terima ditetapkan" },
+  jadwal_diajukan: {
+    type: "Pengambilan",
+    title: "Jadwal serah terima diajukan",
+  },
+  jadwal_dibuat: {
+    type: "Pengambilan",
+    title: "Jadwal serah terima ditetapkan",
+  },
   jadwal_diubah: { type: "Pengambilan", title: "Jadwal serah terima diubah" },
-  jadwal_dibatalkan: { type: "Pengambilan", title: "Jadwal serah terima dibatalkan" },
-  konfirmasi_diperlukan: { type: "Pengambilan", title: "Konfirmasi diperlukan" },
+  jadwal_dibatalkan: {
+    type: "Pengambilan",
+    title: "Jadwal serah terima dibatalkan",
+  },
+  konfirmasi_diperlukan: {
+    type: "Pengambilan",
+    title: "Konfirmasi diperlukan",
+  },
   kode_pengambilan: { type: "Pengambilan", title: "Kode pengambilan barang" },
+  pengambilan_selesai: { type: "Pengambilan", title: "Barang telah diambil" },
   serah_terima_selesai: { type: "Pengambilan", title: "Serah terima selesai" },
   status_temuan: { type: "Laporan", title: "Status laporan berubah" },
   peran_admin: { type: "Sistem", title: "Peran admin diperbarui" },
@@ -103,12 +116,14 @@ export async function markAllNotificationsRead(): Promise<void> {
  * Mengembalikan fungsi untuk berhenti berlangganan.
  * (Butuh tabel notifications aktif di Database > Replication / publication supabase_realtime.)
  */
+let subSeq = 0;
+
 export function subscribeMyNotifications(
   userId: string,
   onInsert: (n: AppNotification) => void,
 ): () => void {
   const channel = supabase
-    .channel(`notif-${userId}`)
+    .channel(`notif-${userId}-${++subSeq}`)
     .on(
       "postgres_changes",
       {

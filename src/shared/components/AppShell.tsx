@@ -1,10 +1,14 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import Icon, { type IconName } from "./Icon";
 import { useSessionUser } from "../hooks/useSessionUser";
 import { useIsAdmin } from "../hooks/useIsAdmin";
-import { useLofiStore } from "../store/lofiStore";
 import { supabase } from "../../services/supabase";
+import {
+  countMyUnread,
+  NOTIF_CHANGED_EVENT,
+  subscribeMyNotifications,
+} from "../../services/notifications";
 import logo from "../../assets/lofi-icon.svg";
 
 const NAV: { to: string; label: string; icon: IconName }[] = [
@@ -53,14 +57,39 @@ export default function AppShell({
 }) {
   const navigate = useNavigate();
   const { user, ready } = useSessionUser();
-  const store = useLofiStore();
   const isAdmin = useIsAdmin();
+  const [unreadCount, setUnreadCount] = useState(0);
+
   const items = isAdmin
     ? [...NAV, { to: "/admin", label: "Admin", icon: "lock" as IconName }]
     : NAV;
-  const unread = user
-    ? store.notifications.filter((n) => n.ownerId === user.id && !n.read).length
-    : 0;
+  const userId = user?.id;
+  const unread = userId ? unreadCount : 0;
+
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+
+    const syncUnread = () => {
+      void countMyUnread()
+        .then((n) => {
+          if (active) setUnreadCount(n);
+        })
+        .catch(() => {});
+    };
+
+    syncUnread();
+    const unsubscribe = subscribeMyNotifications(userId, syncUnread);
+    window.addEventListener(NOTIF_CHANGED_EVENT, syncUnread);
+    window.addEventListener("focus", syncUnread);
+
+    return () => {
+      active = false;
+      unsubscribe();
+      window.removeEventListener(NOTIF_CHANGED_EVENT, syncUnread);
+      window.removeEventListener("focus", syncUnread);
+    };
+  }, [userId]);
 
   async function signOut() {
     await supabase.auth.signOut();
@@ -94,8 +123,8 @@ export default function AppShell({
             >
               <Icon name="bell" className="size-6" />
               {unread > 0 && (
-                <span className="absolute right-1 top-1 flex size-4 items-center justify-center rounded-full bg-tag text-[10px] font-bold text-brand-950">
-                  {unread}
+                <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-tag px-1 text-[10px] font-bold text-brand-950">
+                  {unread > 9 ? "9+" : unread}
                 </span>
               )}
             </Link>

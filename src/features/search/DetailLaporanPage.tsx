@@ -39,7 +39,10 @@ export default function DetailLaporanPage() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
 
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [history, setHistory] = useState<{ kode: string; items: TimelineItem[] } | null>(null);
+  const [history, setHistory] = useState<{
+    kode: string;
+    items: TimelineItem[];
+  } | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState("");
 
@@ -47,9 +50,13 @@ export default function DetailLaporanPage() {
   useEffect(() => {
     let active = true;
     getCatalogReport(kode)
-      .then((report) => active && setLoaded({ key: requestKey, report, error: "" }))
+      .then(
+        (report) => active && setLoaded({ key: requestKey, report, error: "" }),
+      )
       .catch(
-        (e) => active && setLoaded({ key: requestKey, report: null, error: errorMessage(e) }),
+        (e) =>
+          active &&
+          setLoaded({ key: requestKey, report: null, error: errorMessage(e) }),
       );
     return () => {
       active = false;
@@ -116,7 +123,8 @@ export default function DetailLaporanPage() {
     );
   } else {
     const lost = report.kind === "lost";
-    const claimable = report.kind === "found" && report.status === "Tersedia" && !report.mine;
+    const claimable =
+      report.kind === "found" && report.status === "Tersedia" && !report.mine;
     const when = `${formatDate(report.date)}${report.time ? `, ${report.time.replace(":", ".")} WIB` : ""}`;
     const rows: [string, string][] = [
       ["Kategori", categoryLabel(report)],
@@ -145,7 +153,11 @@ export default function DetailLaporanPage() {
               ))}
             </div>
           ) : (
-            <ReportThumb report={report} className="h-40 w-full" iconClass="size-12" />
+            <ReportThumb
+              report={report}
+              className="h-40 w-full"
+              iconClass="size-12"
+            />
           )}
 
           <div className="space-y-4 p-5">
@@ -172,7 +184,9 @@ export default function DetailLaporanPage() {
         <aside className="space-y-3 xl:sticky xl:top-2">
           <section className="rounded-2xl border border-white/80 bg-white/90 p-4 shadow-sm">
             {report.mine ? (
-              <p className="text-center text-sm font-medium text-brand-800">Laporan Anda</p>
+              <p className="text-center text-sm font-medium text-brand-800">
+                Laporan Anda
+              </p>
             ) : claimable ? (
               <Link
                 to={`/klaim/baru/${report.kode}`}
@@ -182,10 +196,23 @@ export default function DetailLaporanPage() {
                 Ajukan Klaim
               </Link>
             ) : lost && report.status === "Aktif" ? (
-              <p className="flex items-center justify-center gap-2 text-sm text-red-600">
-                <span className="size-1.5 rounded-full bg-red-600" />
-                Sedang dicari pemiliknya
-              </p>
+              <div className="space-y-3 text-center">
+                <p className="flex items-center justify-center gap-2 text-sm font-medium text-red-600">
+                  <span className="size-1.5 rounded-full bg-red-600" />
+                  Sedang dicari pemiliknya
+                </p>
+                <p className="text-xs leading-5 text-gray-500">
+                  Menemukan barang ini? Buat laporan penemuan agar dapat
+                  diverifikasi admin dan diklaim pemiliknya.
+                </p>
+                <Link
+                  to="/lapor/temuan"
+                  className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-brand-800/30 bg-brand-50 text-xs font-medium text-brand-800 transition hover:bg-brand-100"
+                >
+                  <Icon name="checkCircle" className="size-3.5" />
+                  Laporkan Temuan
+                </Link>
+              </div>
             ) : (
               <p className="text-center text-sm text-gray-600">
                 Laporan ini berstatus {report.status}.
@@ -222,13 +249,22 @@ export default function DetailLaporanPage() {
                   <p className="text-sm text-red-700">{historyError}</p>
                 ) : (
                   <ol className="space-y-2.5 border-l border-gray-200 pl-4">
-                    {(history?.kode === kode ? history.items : []).map((h, i) => (
-                      <li key={`${h.event}-${h.at}-${i}`} className="relative">
-                        <span className="absolute -left-5 top-1.5 size-2 rounded-full bg-brand-700" />
-                        <p className="text-sm text-gray-900">{EVENT_LABEL[h.event]}</p>
-                        <p className="text-xs text-gray-500">{formatDateTimeWIB(h.at)}</p>
-                      </li>
-                    ))}
+                    {(history?.kode === kode ? history.items : []).map(
+                      (h, i) => (
+                        <li
+                          key={`${h.event}-${h.at}-${i}`}
+                          className="relative"
+                        >
+                          <span className="absolute -left-5 top-1.5 size-2 rounded-full bg-brand-700" />
+                          <p className="text-sm text-gray-900">
+                            {EVENT_LABEL[h.event]}
+                          </p>
+                          <p className="text-xs text-gray-500">
+                            {formatDateTimeWIB(h.at)}
+                          </p>
+                        </li>
+                      ),
+                    )}
                   </ol>
                 )}
               </div>

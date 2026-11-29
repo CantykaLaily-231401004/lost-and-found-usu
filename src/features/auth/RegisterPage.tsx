@@ -66,7 +66,7 @@ export default function RegisterPage() {
       email: cleanEmail,
       password,
       options: {
-        data: { name: name.trim() },
+        data: { name: name.trim(), nama: name.trim() },
         emailRedirectTo: window.location.origin + "/login",
       },
     });
